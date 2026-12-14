@@ -643,7 +643,6 @@
           state.kelas = data.kelas;
           state.teachers = data.teachers || [];
           state.allTeachers = data.allTeachers || data.teachers || [];
-          // Jika data kelas di Master_Guru belum terisi sama sekali untuk kelas ini, otomatis fallback ke semua guru
           state.showAllTeachers = state.teachers.length === 0;
           state.currentStep = 1;
 
@@ -702,7 +701,6 @@
     function populateTeacherDropdowns(resetList = false) {
       updateTeacherFilterBanner();
 
-      // Pertahankan pilihan sebelumnya jika masih ada di daftar baru
       const selectTerbaik = document.getElementById("selectGuruTerbaik");
       const prevTerbaik = resetList ? "" : selectTerbaik.value;
       selectTerbaik.innerHTML = buildTeacherOptionsHtml(prevTerbaik);
@@ -902,8 +900,16 @@
     }
 
     // =========================================================================
-    // 4. PORTAL ADMIN & REKAPITULASI
+    // 4. PORTAL ADMIN & REKAPITULASI (DENGAN FILTER JENJANG & KELAS)
     // =========================================================================
+    function getJenjang(kelas) {
+      const k = String(kelas || "").trim().toUpperCase();
+      if (k.startsWith("XII") || k.startsWith("12")) return "XII";
+      if (k.startsWith("XI") || k.startsWith("11")) return "XI";
+      if (k.startsWith("X") || k.startsWith("10")) return "X";
+      return "Lainnya";
+    }
+
     function toggleAdminModal(show) {
       const modal = document.getElementById("adminLoginModal");
       document.getElementById("adminPinError").classList.add("hidden");
@@ -958,10 +964,30 @@
     }
 
     function populateAdminClassFilter() {
-      const classes = [...new Set(state.adminData.students.map(s => s.kelas))].sort();
+      // Natural sort agar X1, X2, ..., X10, X11 urut rapi
+      const classes = [...new Set(state.adminData.students.map(s => s.kelas))]
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+
+      const orderJenjang = ["X", "XI", "XII", "Lainnya"];
+      const availableJenjang = orderJenjang.filter(j => classes.some(k => getJenjang(k) === j));
+
+      const jenjangOptions = availableJenjang.map(j => {
+        const countKelas = classes.filter(k => getJenjang(k) === j).length;
+        return `<option value="JENJANG:${j}">Semua Jenjang ${j} (${countKelas} Kelas)</option>`;
+      }).join("");
+
+      const classOptions = classes.map(k => `<option value="${escapeHtml(k)}">Kelas ${escapeHtml(k)}</option>`).join("");
+
       const select = document.getElementById("adminFilterKelas");
-      select.innerHTML = `<option value="ALL">Semua Kelas (${classes.length} Kelas)</option>` +
-        classes.map(k => `<option value="${escapeHtml(k)}">Kelas ${escapeHtml(k)}</option>`).join("");
+      select.innerHTML = `
+        <option value="ALL">Semua Kelas (${classes.length} Kelas)</option>
+        <optgroup label="Filter Per Jenjang">
+          ${jenjangOptions}
+        </optgroup>
+        <optgroup label="Filter Per Kelas">
+          ${classOptions}
+        </optgroup>
+      `;
     }
 
     function switchAdminTab(tabName) {
@@ -975,14 +1001,19 @@
     }
 
     function renderAdminDashboard() {
-      const filterKelas = document.getElementById("adminFilterKelas").value;
-      const students = filterKelas === "ALL"
-        ? state.adminData.students
-        : state.adminData.students.filter(s => s.kelas === filterKelas);
+      const filterVal = document.getElementById("adminFilterKelas").value;
 
-      const responses = filterKelas === "ALL"
-        ? state.adminData.responses
-        : state.adminData.responses.filter(r => r.kelas === filterKelas);
+      let students = state.adminData.students;
+      let responses = state.adminData.responses;
+
+      if (filterVal.startsWith("JENJANG:")) {
+        const targetJenjang = filterVal.split(":")[1];
+        students = students.filter(s => getJenjang(s.kelas) === targetJenjang);
+        responses = responses.filter(r => getJenjang(r.kelas) === targetJenjang);
+      } else if (filterVal !== "ALL") {
+        students = students.filter(s => s.kelas === filterVal);
+        responses = responses.filter(r => r.kelas === filterVal);
+      }
 
       const totalSiswa = students.length;
       const sudahIsi = students.filter(s => s.sudahIsi).length;
@@ -1081,14 +1112,18 @@
           `).join("")
         : `<p class="text-xs text-slate-500 italic">Belum ada catatan unit layanan.</p>`;
 
+      // Progres Partisipasi Per Kelas (mengikuti filter aktif)
       const classStats = {};
-      state.adminData.students.forEach(s => {
+      students.forEach(s => {
         if (!classStats[s.kelas]) classStats[s.kelas] = { total: 0, done: 0 };
         classStats[s.kelas].total++;
         if (s.sudahIsi) classStats[s.kelas].done++;
       });
 
-      document.getElementById("rekapKelasGrid").innerHTML = Object.entries(classStats).sort().map(([kls, st]) => {
+      const sortedClassEntries = Object.entries(classStats)
+        .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true, sensitivity: "base" }));
+
+      document.getElementById("rekapKelasGrid").innerHTML = sortedClassEntries.map(([kls, st]) => {
         const pct = Math.round((st.done / st.total) * 100);
         return `
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
