@@ -12,7 +12,6 @@
       background-color: #f1f5f9;
       color: #0f172a;
     }
-    /* Custom Radio Card Styling */
     .scale-radio:checked + .scale-label {
       background-color: #0f294a;
       color: #ffffff;
@@ -23,7 +22,6 @@
     .scale-label {
       transition: all 0.15s ease-in-out;
     }
-    /* Animasi Spinner Ganda */
     @keyframes spinReverse {
       from { transform: rotate(360deg); }
       to { transform: rotate(0deg); }
@@ -31,7 +29,6 @@
     .animate-spin-reverse {
       animation: spinReverse 1.2s linear infinite;
     }
-    /* Print Optimization untuk Laporan Admin */
     @media print {
       .no-print { display: none !important; }
       body { background-color: #ffffff !important; }
@@ -206,9 +203,22 @@
 
         <!-- STEP 3: BAGIAN C -->
         <div id="step3" class="survey-step hidden space-y-6">
-          <div class="border-b border-slate-200 pb-3">
-            <h3 class="text-lg font-extrabold text-[#0f294a]">Bagian C: Catatan Kehadiran Guru & Evaluasi Terbuka</h3>
-            <p class="text-xs text-slate-500 mt-0.5">Identitas Anda sepenuhnya anonim. Silakan pilih nama guru dari daftar dropdown yang tersedia.</p>
+          <div class="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-lg font-extrabold text-[#0f294a]">Bagian C: Catatan Kehadiran Guru & Evaluasi Terbuka</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Identitas Anda sepenuhnya anonim. Pilih nama guru pengajar kelas Anda dari dropdown.</p>
+            </div>
+          </div>
+
+          <!-- Info Status Filter & Tombol Jaring Pengaman (Fallback) -->
+          <div class="bg-blue-50/80 border border-blue-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="teacherFilterStatus" class="text-slate-700 font-medium">
+              Menampilkan daftar guru kelas Anda.
+            </span>
+            <button type="button" id="btnToggleAllTeachers" onclick="toggleShowAllTeachers()"
+                    class="font-bold text-[#0f294a] underline hover:text-amber-700 transition">
+              Nama guru tidak ditemukan? Tampilkan semua guru
+            </button>
           </div>
 
           <!-- C1 -->
@@ -501,9 +511,8 @@
     // =========================================================================
     // TEMPEL URL WEB APP GOOGLE APPS SCRIPT ANDA DI BAWAH INI:
     // =========================================================================
-    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyBe8kUut4_7jTQTZnJJ_5fMehZyNI4JAqd_NZop9H76sjKTzVQ9XCE_N2g2brVzvUs/exec";
+    const SCRIPT_URL = "PASTE_URL_WEB_APP_APPS_SCRIPT_DISINI";
 
-    // Data Butir Instrumen Sesuai Dokumen
     const ITEMS_A = [
       { id: "A1", aspek: "Standar Kompetensi Lulusan", text: "Program sekolah membantu membentuk karakter, akhlak mulia, dan keterampilan berpikir kritis saya." },
       { id: "A2", aspek: "Standar Isi", text: "Mata pelajaran dan program kokurikuler relevan dengan perkembangan zaman dan kebutuhan masa depan." },
@@ -540,11 +549,12 @@
       nis: "",
       kelas: "",
       teachers: [],
+      allTeachers: [],
+      showAllTeachers: false,
       currentStep: 1,
       adminData: null
     };
 
-    // Helper Loading Overlay dengan Latar Blur
     function showLoading(title, subtitle = "Mohon tunggu sebentar...") {
       document.getElementById("loadingTitle").textContent = title;
       document.getElementById("loadingSubtitle").textContent = subtitle;
@@ -567,7 +577,6 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    // Render Likert Items
     function renderLikertSection(containerId, items) {
       const container = document.getElementById(containerId);
       container.innerHTML = items.map((item, idx) => `
@@ -594,13 +603,12 @@
       `).join("");
     }
 
-    // Inisialisasi Form Pertanyaan
     renderLikertSection("containerBagianA", ITEMS_A);
     renderLikertSection("containerBagianB", ITEMS_B);
     renderLikertSection("containerBagianD", ITEMS_D);
 
     // =========================================================================
-    // 1. VERIFIKASI NIS & PENARIKAN DATA GURU
+    // 1. VERIFIKASI NIS & PENARIKAN DATA GURU TERFILTER PER KELAS
     // =========================================================================
     async function handleVerifyNIS() {
       const nisInput = document.getElementById("nisInput").value.trim();
@@ -619,7 +627,7 @@
         return;
       }
 
-      showLoading("Memverifikasi NIS...", "Memeriksa status pengisian tunggal & memuat instrumen");
+      showLoading("Memverifikasi NIS...", "Memeriksa status pengisian tunggal & memuat daftar guru kelas");
 
       try {
         const res = await fetch(SCRIPT_URL, {
@@ -634,10 +642,13 @@
           state.nis = nisInput;
           state.kelas = data.kelas;
           state.teachers = data.teachers || [];
+          state.allTeachers = data.allTeachers || data.teachers || [];
+          // Jika data kelas di Master_Guru belum terisi sama sekali untuk kelas ini, otomatis fallback ke semua guru
+          state.showAllTeachers = state.teachers.length === 0;
           state.currentStep = 1;
 
           document.getElementById("badgeKelas").textContent = state.kelas;
-          populateTeacherDropdowns();
+          populateTeacherDropdowns(true);
           updateStepUI();
           switchView("viewSurvey");
         } else if (data.status === "already_submitted") {
@@ -654,14 +665,58 @@
       }
     }
 
-    function populateTeacherDropdowns() {
-      const optionsHtml = `<option value="">-- Pilih Nama Guru & Mata Pelajaran --</option>` +
-        state.teachers.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+    function getActiveTeacherList() {
+      return state.showAllTeachers ? state.allTeachers : state.teachers;
+    }
 
-      document.getElementById("selectGuruTerbaik").innerHTML = optionsHtml;
+    function buildTeacherOptionsHtml(selectedValue = "") {
+      const list = getActiveTeacherList();
+      return `<option value="">-- Pilih Nama Guru & Mata Pelajaran --</option>` +
+        list.map(t => `<option value="${escapeHtml(t)}" ${t === selectedValue ? "selected" : ""}>${escapeHtml(t)}</option>`).join("");
+    }
+
+    function updateTeacherFilterBanner() {
+      const statusEl = document.getElementById("teacherFilterStatus");
+      const btnEl = document.getElementById("btnToggleAllTeachers");
+
+      if (state.showAllTeachers) {
+        statusEl.innerHTML = `Menampilkan <strong>semua guru</strong> SMAN 9 Surabaya (${state.allTeachers.length} guru).`;
+        if (state.teachers.length > 0) {
+          btnEl.textContent = `Kembali tampilkan guru kelas ${state.kelas} saja`;
+          btnEl.classList.remove("hidden");
+        } else {
+          btnEl.classList.add("hidden");
+        }
+      } else {
+        statusEl.innerHTML = `Menampilkan daftar guru pengajar kelas <strong>${escapeHtml(state.kelas)}</strong> (${state.teachers.length} guru).`;
+        btnEl.textContent = "Nama guru tidak ditemukan? Tampilkan semua guru";
+        btnEl.classList.remove("hidden");
+      }
+    }
+
+    function toggleShowAllTeachers() {
+      state.showAllTeachers = !state.showAllTeachers;
+      populateTeacherDropdowns(false);
+    }
+
+    function populateTeacherDropdowns(resetList = false) {
+      updateTeacherFilterBanner();
+
+      // Pertahankan pilihan sebelumnya jika masih ada di daftar baru
+      const selectTerbaik = document.getElementById("selectGuruTerbaik");
+      const prevTerbaik = resetList ? "" : selectTerbaik.value;
+      selectTerbaik.innerHTML = buildTeacherOptionsHtml(prevTerbaik);
+
       const listContainer = document.getElementById("guruKosongList");
-      listContainer.innerHTML = "";
-      addGuruKosongDropdown();
+      if (resetList || listContainer.children.length === 0) {
+        listContainer.innerHTML = "";
+        addGuruKosongDropdown();
+      } else {
+        document.querySelectorAll(".guru-kosong-select").forEach(sel => {
+          const prevVal = sel.value;
+          sel.innerHTML = buildTeacherOptionsHtml(prevVal);
+        });
+      }
     }
 
     function toggleGuruKosong(isAda) {
@@ -681,12 +736,9 @@
       const row = document.createElement("div");
       row.className = "flex gap-2 items-center";
 
-      const optionsHtml = `<option value="">-- Pilih Nama Guru & Mapel --</option>` +
-        state.teachers.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
-
       row.innerHTML = `
         <select class="guru-kosong-select flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-500">
-          ${optionsHtml}
+          ${buildTeacherOptionsHtml()}
         </select>
         ${container.children.length > 0 ? `<button type="button" onclick="this.parentElement.remove()" class="px-3 py-2.5 rounded-xl bg-red-100 text-red-700 font-bold text-xs hover:bg-red-200">&times;</button>` : ""}
       `;
@@ -832,6 +884,9 @@
     function resetToHome() {
       state.nis = "";
       state.kelas = "";
+      state.teachers = [];
+      state.allTeachers = [];
+      state.showAllTeachers = false;
       state.currentStep = 1;
       document.getElementById("nisInput").value = "";
       document.getElementById("nisAlert").classList.add("hidden");
@@ -929,14 +984,12 @@
         ? state.adminData.responses
         : state.adminData.responses.filter(r => r.kelas === filterKelas);
 
-      // KPI Partisipasi
       const totalSiswa = students.length;
       const sudahIsi = students.filter(s => s.sudahIsi).length;
       const persen = totalSiswa > 0 ? ((sudahIsi / totalSiswa) * 100).toFixed(1) : 0;
       document.getElementById("kpiPartisipasi").textContent = `${sudahIsi} / ${totalSiswa}`;
       document.getElementById("kpiPersen").textContent = `${persen}% selesai mengisi`;
 
-      // Hitung Rata-Rata Skor
       const avgSection = (key, len) => {
         if (responses.length === 0) return Array(len).fill(0);
         const sums = Array(len).fill(0);
@@ -955,12 +1008,10 @@
       document.getElementById("kpiSkorB").textContent = responses.length ? mean(avgB) : "0.00";
       document.getElementById("kpiSkorD").textContent = responses.length ? mean(avgD) : "0.00";
 
-      // Render Bar Charts
       renderScoreBars("chartBagianA", ITEMS_A, avgA);
       renderScoreBars("chartBagianB", ITEMS_B, avgB);
       renderScoreBars("chartBagianD", ITEMS_D, avgD);
 
-      // Render Tab 2: Evaluasi & Apresiasi Guru
       const kosongMap = {};
       const terbaikMap = {};
 
@@ -1010,7 +1061,6 @@
           `).join("")
         : `<p class="text-xs text-slate-500 italic">Belum ada data nominasi guru terbaik.</p>`;
 
-      // Render Tab 3: Aspirasi & Catatan Unit
       const saranList = responses.filter(r => r.C4_saran && r.C4_saran !== "-");
       document.getElementById("listSaranSekolah").innerHTML = saranList.length
         ? saranList.map(r => `
@@ -1031,7 +1081,6 @@
           `).join("")
         : `<p class="text-xs text-slate-500 italic">Belum ada catatan unit layanan.</p>`;
 
-      // Render Tab 4: Administrasi Siswa Belum Mengisi
       const classStats = {};
       state.adminData.students.forEach(s => {
         if (!classStats[s.kelas]) classStats[s.kelas] = { total: 0, done: 0 };
