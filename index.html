@@ -77,6 +77,44 @@
   </div>
 
   <!-- =========================================================
+       FLOATING BOX (MODAL) KOMENTAR GURU TERBAIK
+  ========================================================== -->
+  <div id="teacherCommentsModal" onclick="if(event.target === this) closeTeacherCommentsModal()"
+       class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[85vh]">
+      <!-- Header Modal -->
+      <div class="bg-gradient-to-r from-[#0f294a] to-[#1a4378] text-white px-6 py-4 flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-block text-[10px] font-bold uppercase tracking-wider bg-emerald-400/20 text-emerald-200 border border-emerald-300/30 px-2.5 py-0.5 rounded-full mb-1">
+            Apresiasi & Testimoni Siswa
+          </span>
+          <h3 id="modalTeacherName" class="font-extrabold text-base sm:text-lg leading-snug">-</h3>
+          <p id="modalTeacherMeta" class="text-xs text-blue-200 mt-0.5">-</p>
+        </div>
+        <button onclick="closeTeacherCommentsModal()" class="text-white/70 hover:text-white text-2xl font-bold leading-none p-1">&times;</button>
+      </div>
+
+      <!-- Body Gulir Komentar -->
+      <div id="modalTeacherCommentsList" class="p-5 overflow-y-auto space-y-2.5 bg-slate-50/70 flex-1"></div>
+
+      <!-- Footer Modal -->
+      <div class="px-6 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" id="btnCopyTeacherComments" onclick="copyTeacherComments()"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+          </svg>
+          <span>Salin Semua Komentar</span>
+        </button>
+        <button type="button" onclick="closeTeacherCommentsModal()"
+                class="px-5 py-2 rounded-xl bg-[#0f294a] hover:bg-slate-800 text-white font-bold text-xs transition">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
        MAIN CONTAINER
   ========================================================== -->
   <main class="flex-grow flex items-center justify-center p-4 sm:p-6">
@@ -362,17 +400,26 @@
                alt="Logo" class="w-10 h-10 bg-white rounded-xl p-1 object-contain">
           <div>
             <h2 class="font-extrabold text-lg">Dashboard Rekapitulasi Survei</h2>
-            <p class="text-xs text-blue-200">Administrasi Partisipasi & Refleksi Mutu SMAN 9 Surabaya</p>
+            <p class="text-xs text-blue-200">
+              SMAN 9 Surabaya • <span id="adminLastUpdated" class="text-amber-300 font-semibold">Memuat waktu...</span>
+            </p>
           </div>
         </div>
-        <div class="flex items-center gap-2 no-print">
+        <div class="flex flex-wrap items-center gap-2 no-print">
           <select id="adminFilterKelas" onchange="renderAdminDashboard()" class="bg-white text-slate-800 text-xs font-bold px-3.5 py-2.5 rounded-xl focus:outline-none">
             <option value="ALL">Semua Kelas</option>
           </select>
+          <button onclick="refreshAdminData()" id="btnRefreshAdmin" title="Tarik ulang data terbaru dari server"
+                  class="bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white font-bold text-xs px-3.5 py-2.5 rounded-xl transition inline-flex items-center gap-1.5 shadow-sm">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            <span>Refresh Data</span>
+          </button>
           <button onclick="window.print()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-xl transition">
             Cetak / PDF
           </button>
-          <button onclick="resetToHome()" class="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl transition">
+          <button onclick="logoutAdmin()" class="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl transition">
             Keluar
           </button>
         </div>
@@ -438,7 +485,7 @@
 
         <!-- TAB 2: EVALUASI & APRESIASI GURU -->
         <div id="adminTab-guru" class="admin-tab-content hidden space-y-8">
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <!-- Laporan Ketidakhadiran -->
             <div class="border border-amber-200 bg-amber-50/40 rounded-2xl p-5">
               <h3 class="font-extrabold text-base text-amber-900 mb-1">Laporan Guru Sering Kosong / Tidak Masuk</h3>
@@ -446,11 +493,15 @@
               <div id="rekapGuruKosong" class="space-y-2.5"></div>
             </div>
 
-            <!-- Guru Terbaik -->
+            <!-- Leaderboard Guru Terbaik -->
             <div class="border border-emerald-200 bg-emerald-50/40 rounded-2xl p-5">
-              <h3 class="font-extrabold text-base text-emerald-900 mb-1">Peringkat Guru Terbaik & Paling Inspiratif</h3>
-              <p class="text-xs text-slate-600 mb-4">Berdasarkan nominasi pilihan siswa beserta alasan apresiasi.</p>
-              <div id="rekapGuruTerbaik" class="space-y-2.5"></div>
+              <div class="flex items-start justify-between gap-2 mb-4">
+                <div>
+                  <h3 class="font-extrabold text-base text-emerald-900 mb-1">Peringkat Guru Terbaik & Paling Inspiratif</h3>
+                  <p class="text-xs text-slate-600">Klik nama guru untuk membaca seluruh komentar siswa.</p>
+                </div>
+              </div>
+              <div id="rekapGuruTerbaik" class="space-y-2"></div>
             </div>
           </div>
         </div>
@@ -513,6 +564,8 @@
     // =========================================================================
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyBe8kUut4_7jTQTZnJJ_5fMehZyNI4JAqd_NZop9H76sjKTzVQ9XCE_N2g2brVzvUs/exec";
 
+    const ADMIN_SESSION_KEY = "sman9_survei_admin_pin";
+
     const ITEMS_A = [
       { id: "A1", aspek: "Standar Kompetensi Lulusan", text: "Program sekolah membantu membentuk karakter, akhlak mulia, dan keterampilan berpikir kritis saya." },
       { id: "A2", aspek: "Standar Isi", text: "Mata pelajaran dan program kokurikuler relevan dengan perkembangan zaman dan kebutuhan masa depan." },
@@ -552,7 +605,10 @@
       allTeachers: [],
       showAllTeachers: false,
       currentStep: 1,
-      adminData: null
+      adminPin: "",
+      adminData: null,
+      terbaikSortedList: [],
+      activeModalTeacher: null
     };
 
     function showLoading(title, subtitle = "Mohon tunggu sebentar...") {
@@ -606,6 +662,22 @@
     renderLikertSection("containerBagianA", ITEMS_A);
     renderLikertSection("containerBagianB", ITEMS_B);
     renderLikertSection("containerBagianD", ITEMS_D);
+
+    // Pulihkan sesi admin otomatis jika browser di-refresh (F5)
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedPin = sessionStorage.getItem(ADMIN_SESSION_KEY);
+      if (savedPin && SCRIPT_URL !== "PASTE_URL_WEB_APP_APPS_SCRIPT_DISINI") {
+        fetchAdminData(savedPin, { isRestore: true });
+      }
+    });
+
+    // Tutup floating box dengan tombol Esc
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeTeacherCommentsModal();
+        toggleAdminModal(false);
+      }
+    });
 
     // =========================================================================
     // 1. VERIFIKASI NIS & PENARIKAN DATA GURU TERFILTER PER KELAS
@@ -900,7 +972,7 @@
     }
 
     // =========================================================================
-    // 4. PORTAL ADMIN & REKAPITULASI (DENGAN FILTER JENJANG & KELAS)
+    // 4. PORTAL ADMIN, REFRESH REAL-TIME & LEADERBOARD KOMENTAR
     // =========================================================================
     function getJenjang(kelas) {
       const k = String(kelas || "").trim().toUpperCase();
@@ -936,7 +1008,32 @@
       }
 
       toggleAdminModal(false);
-      showLoading("Memuat Data Admin...", "Menarik rekap partisipasi & hasil refleksi survei");
+      await fetchAdminData(pin, { isRefresh: false, isRestore: false });
+    }
+
+    async function refreshAdminData() {
+      const pin = state.adminPin || sessionStorage.getItem(ADMIN_SESSION_KEY);
+      if (!pin) {
+        toggleAdminModal(true);
+        return;
+      }
+      await fetchAdminData(pin, { isRefresh: true, isRestore: false });
+    }
+
+    function logoutAdmin() {
+      state.adminPin = "";
+      state.adminData = null;
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      resetToHome();
+    }
+
+    async function fetchAdminData(pin, { isRefresh = false, isRestore = false } = {}) {
+      const prevFilter = isRefresh ? document.getElementById("adminFilterKelas").value : "ALL";
+
+      showLoading(
+        isRefresh ? "Memperbarui Data Real-Time..." : "Memuat Data Admin...",
+        "Menarik rekap partisipasi & hasil refleksi survei terbaru"
+      );
 
       try {
         const res = await fetch(SCRIPT_URL, {
@@ -948,23 +1045,41 @@
         hideLoading();
 
         if (data.status === "success") {
+          state.adminPin = pin;
           state.adminData = data;
-          populateAdminClassFilter();
+          sessionStorage.setItem(ADMIN_SESSION_KEY, pin);
+
+          populateAdminClassFilter(prevFilter);
           renderAdminDashboard();
-          switchView("viewAdmin");
+          updateAdminTimestamp();
+
+          if (!isRefresh) {
+            switchView("viewAdmin");
+          }
         } else {
-          toggleAdminModal(true);
-          errEl.textContent = data.message || "PIN salah.";
-          errEl.classList.remove("hidden");
+          sessionStorage.removeItem(ADMIN_SESSION_KEY);
+          if (!isRestore) {
+            toggleAdminModal(true);
+            const errEl = document.getElementById("adminPinError");
+            errEl.textContent = data.message || "PIN salah.";
+            errEl.classList.remove("hidden");
+          }
         }
       } catch (err) {
         hideLoading();
-        alert("Gagal mengambil data admin. Pastikan SCRIPT_URL sudah benar.");
+        if (!isRestore) {
+          alert("Gagal mengambil data admin. Periksa koneksi internet atau SCRIPT_URL Anda.");
+        }
       }
     }
 
-    function populateAdminClassFilter() {
-      // Natural sort agar X1, X2, ..., X10, X11 urut rapi
+    function updateAdminTimestamp() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      document.getElementById("adminLastUpdated").textContent = `Pembaruan terakhir: ${timeStr} WIB`;
+    }
+
+    function populateAdminClassFilter(preserveValue = "ALL") {
       const classes = [...new Set(state.adminData.students.map(s => s.kelas))]
         .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
 
@@ -988,6 +1103,11 @@
           ${classOptions}
         </optgroup>
       `;
+
+      // Pertahankan pilihan filter sebelumnya jika opsi masih tersedia
+      if ([...select.options].some(opt => opt.value === preserveValue)) {
+        select.value = preserveValue;
+      }
     }
 
     function switchAdminTab(tabName) {
@@ -1056,10 +1176,10 @@
         }
         if (r.C3_guru && r.C3_guru !== "-") {
           const g = r.C3_guru.trim();
-          if (!terbaikMap[g]) terbaikMap[g] = { count: 0, alasan: [] };
+          if (!terbaikMap[g]) terbaikMap[g] = { nama: g, count: 0, alasan: [] };
           terbaikMap[g].count++;
           if (r.C3_alasan && r.C3_alasan !== "-") {
-            terbaikMap[g].alasan.push(`[${r.kelas}] "${r.C3_alasan}"`);
+            terbaikMap[g].alasan.push({ kelas: r.kelas, teks: r.C3_alasan });
           }
         }
       });
@@ -1077,19 +1197,37 @@
           `).join("")
         : `<p class="text-xs text-slate-500 italic">Tidak ada laporan guru kosong pada filter ini.</p>`;
 
-      const terbaikSorted = Object.entries(terbaikMap).sort((a, b) => b[1].count - a[1].count);
-      document.getElementById("rekapGuruTerbaik").innerHTML = terbaikSorted.length
-        ? terbaikSorted.map(([nama, info], idx) => `
-            <div class="bg-white p-3.5 rounded-xl border border-emerald-200">
-              <div class="flex justify-between items-center gap-2">
-                <p class="font-bold text-xs text-slate-800">#${idx + 1} ${escapeHtml(nama)}</p>
-                <span class="bg-emerald-100 text-emerald-800 font-extrabold text-xs px-2.5 py-0.5 rounded-lg shrink-0">${info.count} Suara</span>
-              </div>
-              <div class="mt-2 space-y-1 max-h-24 overflow-y-auto">
-                ${info.alasan.slice(0, 5).map(a => `<p class="text-[11px] text-slate-600 italic">• ${escapeHtml(a)}</p>`).join("")}
-              </div>
-            </div>
-          `).join("")
+      // Simpan daftar terurut guru terbaik di state agar aman diklik untuk floating box
+      state.terbaikSortedList = Object.values(terbaikMap).sort((a, b) => b.count - a.count);
+
+      document.getElementById("rekapGuruTerbaik").innerHTML = state.terbaikSortedList.length
+        ? state.terbaikSortedList.map((info, idx) => {
+            const badgeStyle =
+              idx === 0 ? "bg-amber-400 text-slate-950" :
+              idx === 1 ? "bg-slate-300 text-slate-900" :
+              idx === 2 ? "bg-orange-300 text-slate-950" :
+              "bg-slate-100 text-slate-600";
+
+            return `
+              <button type="button" onclick="openTeacherCommentsModal(${idx})"
+                      class="w-full text-left bg-white hover:bg-emerald-50/90 p-3.5 rounded-xl border border-emerald-200 hover:border-emerald-400 shadow-sm transition flex items-center justify-between gap-3 group">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="${badgeStyle} font-extrabold text-xs w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
+                    #${idx + 1}
+                  </span>
+                  <div class="min-w-0">
+                    <p class="font-bold text-xs text-slate-800 group-hover:text-[#0f294a] truncate">${escapeHtml(info.nama)}</p>
+                    <p class="text-[11px] text-emerald-700 font-medium mt-0.5 no-print">
+                      Klik untuk lihat ${info.alasan.length} komentar siswa &rarr;
+                    </p>
+                  </div>
+                </div>
+                <span class="bg-emerald-100 text-emerald-800 font-extrabold text-xs px-2.5 py-1 rounded-lg shrink-0">
+                  ${info.count} Suara
+                </span>
+              </button>
+            `;
+          }).join("")
         : `<p class="text-xs text-slate-500 italic">Belum ada data nominasi guru terbaik.</p>`;
 
       const saranList = responses.filter(r => r.C4_saran && r.C4_saran !== "-");
@@ -1112,7 +1250,6 @@
           `).join("")
         : `<p class="text-xs text-slate-500 italic">Belum ada catatan unit layanan.</p>`;
 
-      // Progres Partisipasi Per Kelas (mengikuti filter aktif)
       const classStats = {};
       students.forEach(s => {
         if (!classStats[s.kelas]) classStats[s.kelas] = { total: 0, done: 0 };
@@ -1150,6 +1287,92 @@
             </tr>
           `).join("")
         : `<tr><td colspan="4" class="px-4 py-6 text-center text-emerald-700 font-bold">Semua siswa pada filter ini sudah mengisi survei!</td></tr>`;
+    }
+
+    // =========================================================================
+    // 5. FLOATING BOX KOMENTAR GURU TERBAIK
+    // =========================================================================
+    function openTeacherCommentsModal(index) {
+      const info = state.terbaikSortedList[index];
+      if (!info) return;
+
+      state.activeModalTeacher = info;
+      const filterSelect = document.getElementById("adminFilterKelas");
+      const filterLabel = filterSelect.options[filterSelect.selectedIndex]?.text || "Semua Kelas";
+
+      document.getElementById("modalTeacherName").textContent = info.nama;
+      document.getElementById("modalTeacherMeta").textContent =
+        `Peringkat #${index + 1} • ${info.count} Suara • Filter: ${filterLabel}`;
+
+      const listEl = document.getElementById("modalTeacherCommentsList");
+      listEl.innerHTML = info.alasan.length
+        ? info.alasan.map((item, i) => `
+            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">
+                  Kelas ${escapeHtml(item.kelas)}
+                </span>
+                <span class="text-[10px] text-slate-400 font-semibold">#${i + 1}</span>
+              </div>
+              <p class="text-xs text-slate-700 leading-relaxed">"${escapeHtml(item.teks)}"</p>
+            </div>
+          `).join("")
+        : `<p class="text-xs text-slate-500 italic text-center py-6">Tidak ada catatan alasan tertulis.</p>`;
+
+      // Reset tombol salin
+      const copyBtn = document.getElementById("btnCopyTeacherComments");
+      copyBtn.innerHTML = `
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+        </svg>
+        <span>Salin Semua Komentar</span>
+      `;
+
+      const modal = document.getElementById("teacherCommentsModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeTeacherCommentsModal() {
+      const modal = document.getElementById("teacherCommentsModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    async function copyTeacherComments() {
+      const info = state.activeModalTeacher;
+      if (!info) return;
+
+      const lines = [
+        `APRESIASI & TESTIMONI SISWA SMAN 9 SURABAYA`,
+        `Guru: ${info.nama}`,
+        `Total Nominasi: ${info.count} Suara`,
+        `----------------------------------------`,
+        ...info.alasan.map((a, i) => `${i + 1}. [${a.kelas}] "${a.teks}"`)
+      ];
+      const textToCopy = lines.join("\n");
+
+      try {
+        await navigator.clipboard.writeText(textToCopy);
+      } catch (e) {
+        const ta = document.createElement("textarea");
+        ta.value = textToCopy;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+
+      const copyBtn = document.getElementById("btnCopyTeacherComments");
+      copyBtn.innerHTML = `<span>✓ Tersalin ke Clipboard!</span>`;
+      setTimeout(() => {
+        copyBtn.innerHTML = `
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+          </svg>
+          <span>Salin Semua Komentar</span>
+        `;
+      }, 2000);
     }
 
     function renderScoreBars(containerId, items, averages) {
